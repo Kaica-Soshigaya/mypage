@@ -58,7 +58,7 @@ const LIFF_ID = "2013427115-1diKz3ji";
 const API_URL = "https://script.google.com/macros/s/AKfycbwz5c8T_yVU7sjfxE9gZckTSpc8ss0aFVB7OV7kVPGOb1_VaU5mgPSy44_nnBleNT2V/exec";
 /* ===================== */
 
-let ME = null, PICK = {};
+let ME = null, PICK = {}, VIEW = "";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -78,9 +78,9 @@ async function start() {
     const res = await api("me");
     if (!res.ok) return showError(res.error);
     ME = res;
-    if (!res.linked) return linkView();
+    if (!res.linked) return res.trial ? trialView() : linkView();
     if (res.notReady) { header(res.name + " さん", "会員No. " + res.no); return show('<div class="card">' + esc(res.room) + 'のマイページは準備中です。もうしばらくお待ちください。</div>' + footer()); }
-    mainView();
+    home();
   } catch (e) { showError("通信できませんでした。電波のよい所で開き直してください。"); }
 }
 
@@ -102,7 +102,7 @@ async function doLink() {
   try {
     const res = await api("link", { no: no, code: code });
     if (!res.ok) return linkView(res.error);
-    ME = res; mainView();
+    ME = res; home();
   } catch (e) { linkView("通信できませんでした。もう一度お試しください。"); }
 }
 
@@ -112,27 +112,50 @@ function chipClass(st) {
   return "c-off";
 }
 
-/* マイページ */
+/* マイページ：ご契約・学習の記録・ご請求（見るだけ） */
 function mainView() {
   const m = ME;
-  header(m.name + " さん", "会員No. " + m.no + "　｜　ロボット教室（" + m.course + "）");
-  const next = m.next ? '<div class="big">' + esc(m.next.label) + '</div><div class="muted">' + esc(m.next.room) + '</div>' : '<div class="muted">次回のご予約はまだ入っていません</div>';
-  let list = m.lessons.map((l) =>
+  header(m.name + " さん", "会員No. " + m.no);
+  show(
+    '<div class="card"><h2>ご契約のコース</h2>' +
+      '<div class="row"><span>教室</span><b>ロボット教室</b></div>' +
+      '<div class="row"><span>コース</span><b>' + esc(m.course) + '</b></div>' +
+      '<div class="row"><span>1か月のレッスン回数</span><b>' + m.perMonth + ' 回</b></div></div>' +
+    '<div class="card"><h2>レッスンの進捗</h2>' +
+      (m.robot ? '<div class="row"><span>' + esc(m.monthLabel) + 'の製作ロボット</span><b>' + esc(m.robot) + '</b></div>' : '') +
+      '<p class="muted" style="margin:8px 0 0">レッスンの進み具合や、その日のレッスン内容は<b>準備中</b>です。</p></div>' +
+    '<div class="card"><h2>ご請求・お支払い</h2>' +
+      '<p class="muted" style="margin:0">月謝のご請求とお支払いの状況は<b>準備中</b>です。</p></div>' +
+    '<button class="btn-o" onclick="yoyakuView()">予約・お休みの画面へ</button>' +
+    footer());
+}
+
+/* 開いたボタンで最初の画面を変える（リッチメニュー「予約・お休み」は ?view=yoyaku） */
+function home() { if (VIEW === "yoyaku") yoyakuView(); else mainView(); }
+
+/* 予約・お休み：次回のレッスン・ご予約・お休みの連絡・振替 */
+function yoyakuView() {
+  const m = ME;
+  header("予約・お休み", m.name + " さん　｜　ロボット教室（" + m.course + "）");
+  const next = m.next ? '<div class="big">' + esc(m.next.label) + '</div><div class="muted">' + esc(m.next.room) + '</div>'
+                      : '<div class="muted">次回のご予約はまだ入っていません</div>';
+  const list = m.lessons.map((l) =>
     '<div class="row"><div><div style="font-size:15px' + (l.past ? ';color:#6B716D' : '') + '">' + esc(l.label) + '</div><div class="muted">' + esc(l.room) + '</div></div>' +
     '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="chip ' + chipClass(l.status) + '">' + esc(l.status) + '</span>' +
-    (l.canCancel ? '<button class="btn-s" onclick="cancelView(\'' + esc(l.key) + '\')">お休みの連絡</button>' : '') + '</div></div>').join("");
-  if (!list) list = '<div class="muted">表示できるご予約はありません</div>';
+    (l.canCancel ? '<button class="btn-s" onclick="cancelView(\'' + esc(l.key) + '\')">お休みにする</button>' : '') + '</div></div>').join("") ||
+    '<div class="muted">表示できるご予約はありません</div>';
   show(
     '<div class="muted" style="text-align:right">' + esc(m.asOf) + ' 時点の内容です</div>' +
     '<div class="card"><div class="muted" style="font-weight:700">次回のレッスン</div>' + next + '</div>' +
-    '<div class="card"><h2>' + esc(m.monthLabel) + 'の受講</h2><div class="grid3">' +
+    '<div class="card"><h2>ご予約</h2><p class="muted" style="margin:0 0 6px">お休みする日は「お休みにする」を押してください（前日まで）。当日のお休みは教室にお電話ください。</p>' + list + '</div>' +
+    '<div class="card"><h2>' + esc(m.monthLabel) + 'の回数と振替</h2><div class="grid3">' +
       '<div class="tile" style="background:var(--g2)"><span>予約・受講</span><b style="color:var(--g)">' + m.booked + '</b></div>' +
       '<div class="tile" style="background:#F1EFEA"><span>1か月の回数</span><b>' + m.perMonth + '</b></div>' +
       '<div class="tile" style="background:#FFF3E6"><span>振替できる</span><b style="color:#A8501A">' + m.makeup + '</b></div></div>' +
-      '<p class="muted" style="margin:10px 0 0">振替は翌月末までにご予約ください。振替の回数は目安です。</p>' +
-      (m.robot ? '<p style="margin:10px 0 0;font-size:14px">今月の製作ロボット：<b>' + esc(m.robot) + '</b></p>' : '') + '</div>' +
-    '<div class="card"><h2>ご予約</h2>' + list + '</div>' +
-    (m.makeup > 0 ? '<button class="btn-o" onclick="bookView()">振替の希望を出す</button>' : '') +
+      (m.makeup > 0 ? '<button class="btn-o" style="margin-top:12px" onclick="bookView()">振替の日を選ぶ</button>'
+                    : '<p class="muted" style="margin:10px 0 0">いま振替できる回数はありません。お休みの連絡をすると、振替の日を選べるようになります。</p>') +
+      '<p class="muted" style="margin:10px 0 0">振替は翌月末までにご予約ください。回数は目安です。</p></div>' +
+    '<button class="btn-w" onclick="mainView()">マイページ（コース・進捗・請求）を見る</button>' +
     footer());
 }
 
@@ -153,7 +176,7 @@ function cancelView(key) {
     '<p class="muted">この日をお休みにします。振替の日は、あとで「振替の希望を出す」から選べます。</p>' +
     '<label>教室へのメッセージ（なくてもOK）<textarea id="f-msg" rows="3"></textarea></label></div>' +
     '<button class="btn-o" id="f-go" onclick="sendCancel(\'' + esc(key) + '\')">お休みを連絡する</button>' +
-    '<button class="btn-w" onclick="mainView()">もどる</button>');
+    '<button class="btn-w" onclick="yoyakuView()">もどる</button>');
 }
 async function sendCancel(key) {
   $("f-go").disabled = true; $("f-go").textContent = "送信中…";
@@ -183,7 +206,7 @@ function renderBook() {
     '<label>教室へのメッセージ（なくてもOK）<textarea id="f-msg" rows="3"></textarea></label>' +
     '<button class="btn-o" id="f-go"' + (n ? '' : ' disabled') + ' onclick="sendBook()">この内容で希望を送る</button>' +
     '<p class="muted">送ったあと、教室で確認してLINEで確定のご連絡をします。</p>' +
-    '<button class="btn-w" onclick="mainView()">もどる</button>');
+    '<button class="btn-w" onclick="yoyakuView()">もどる</button>');
 }
 function toggle(i) {
   const k = ME.open[i].key;
@@ -201,6 +224,84 @@ async function sendBook() {
   } catch (e) { showError("通信できませんでした。もう一度お試しください。"); }
 }
 
+/* ---------- 体験の方：自分の体験の確認・変更・キャンセル ---------- */
+let TSLOTS = [], TPICK = [];
+function trialView() {
+  const t = ME.trial;
+  header("体験レッスンのご予約", t.name + " さま");
+  let body;
+  if (t.status === "確定" && t.date) {
+    body = '<div class="muted" style="font-weight:700">ご予約の日時</div><div class="big">' + esc(t.date) + '〜</div>' +
+      '<div class="muted">' + esc(t.cls) + (t.teacher ? '（' + esc(t.teacher) + '）' : '') + (t.n === 2 ? '　2名' : '') + '</div>';
+  } else if (t.status === "変更希望" || t.status === "キャンセル希望") {
+    body = '<div class="big" style="font-size:20px">' + esc(t.status) + 'を受け付けました</div>' +
+      '<p class="muted">教室で確認して、LINEでご連絡します。' + (t.date ? '（今のご予約：' + esc(t.date) + '）' : '') + '</p>';
+  } else {
+    body = '<div class="big" style="font-size:20px">お申し込みを受け付けました</div>' +
+      '<p class="muted">' + esc(t.cls) + '　ご希望：' + esc(t.hopes.join("／") || t.other || "") + '<br>教室から日時のご連絡をしますので、お待ちください。</p>';
+  }
+  show('<div class="card">' + body + '</div>' +
+    (t.status === "キャンセル希望" ? '' :
+      '<button class="btn-o" onclick="trialChangeView()">日時を変えたい</button>' +
+      '<button class="btn-w" onclick="trialCancelView()">キャンセルしたい</button>') +
+    '<p class="muted">前日・当日の変更は、このトークか教室へのお電話でご連絡ください。</p>' +
+    '<button class="btn-w" onclick="linkView()">会員の方はこちら（会員No.を入れる）</button>' + footer());
+}
+async function trialChangeView() {
+  const t = ME.trial;
+  TPICK = [];
+  show('<div class="card center muted">体験できる日時を調べています…</div>');
+  try {
+    const res = await api("slots", { cls: t.cls, n: t.n });
+    TSLOTS = (res && res.ok && res.slots) ? res.slots : [];
+  } catch (e) { TSLOTS = []; }
+  renderTrialChange();
+}
+function renderTrialChange() {
+  const msg = $("f-msg") ? $("f-msg").value : "", other = $("f-other") ? $("f-other").value : "";
+  const slots = TSLOTS.map((o, i) => {
+    const on = TPICK.indexOf(i) >= 0;
+    return '<button class="slot' + (on ? ' on' : '') + '" onclick="tpick(' + i + ')"><span class="box">' + (on ? '✓' : '') + '</span>' +
+      '<span style="flex:1">' + esc(o.label) + (o.teacher ? '<br><span class="muted">' + esc(o.teacher) + '</span>' : '') + '</span></button>';
+  }).join("") || '<div class="muted">いま選べる日時がありません。下にご都合を書いてください。</div>';
+  show('<div class="card"><h2>新しい日時を選ぶ</h2><p class="muted" style="margin:0">3つまで選べます。今のご予約：' + esc(ME.trial.date || "未確定") + '</p></div>' +
+    '<div class="card" style="padding:4px 16px">' + slots + '</div>' +
+    '<label>この中に合う日時がない場合は、ご都合を教えてください<textarea id="f-other" rows="2" placeholder="例：平日の午前、土曜の午後"></textarea></label>' +
+    '<label>教室へのメッセージ（なくてもOK）<textarea id="f-msg" rows="2"></textarea></label>' +
+    '<button class="btn-o" id="f-go" onclick="sendTrial(\'change\')">この内容で変更を希望する</button>' +
+    '<p class="muted">送ったあと、教室で確認してLINEで新しい日時をご連絡します。月曜日は休校です。</p>' +
+    '<button class="btn-w" onclick="trialView()">もどる</button>');
+  $("f-msg").value = msg; $("f-other").value = other;
+}
+function tpick(i) {
+  const k = TPICK.indexOf(i);
+  if (k >= 0) TPICK.splice(k, 1);
+  else if (TPICK.length < 3) TPICK.push(i);
+  else { alert("選べるのは3つまでです"); return; }
+  renderTrialChange();
+}
+function trialCancelView() {
+  show('<div class="card"><h2>体験のキャンセル</h2><p>' + esc(ME.trial.date || ME.trial.cls) + ' の体験をキャンセルします。</p>' +
+    '<label>教室へのメッセージ（なくてもOK）<textarea id="f-msg" rows="3"></textarea></label></div>' +
+    '<button class="btn-o" id="f-go" onclick="sendTrial(\'cancel\')">キャンセルを伝える</button>' +
+    '<button class="btn-w" onclick="trialView()">もどる</button>');
+}
+async function sendTrial(type) {
+  const data = { row: ME.trial.row, type: type, message: $("f-msg") ? $("f-msg").value : "" };
+  if (type === "change") {
+    data.dates = TPICK.slice().sort((a, b) => a - b).map((i) => ({ label: TSLOTS[i].label + (TSLOTS[i].teacher ? "（" + TSLOTS[i].teacher + "）" : ""), iso: TSLOTS[i].iso || "" }));
+    data.other = $("f-other") ? $("f-other").value : "";
+    if (!data.dates.length && !data.other.trim()) { alert("日時を選ぶか、ご都合を書いてください"); return; }
+  }
+  $("f-go").disabled = true; $("f-go").textContent = "送信中…";
+  try {
+    const res = await api("trialChange", data);
+    if (!res.ok) return showError(res.error);
+    show('<div class="card center"><h2>受け付けました</h2><p class="muted">教室で確認して、LINEでご連絡します。</p></div>' +
+      '<button class="btn-w" onclick="liff.closeWindow()">トークにもどる</button>');
+  } catch (e) { showError("通信できませんでした。もう一度お試しください。"); }
+}
+
 function doneView(done) {
   show('<div class="card center"><h2>受け付けました</h2>' +
     (done || []).map((d) => '<div class="row"><span>' + esc(d.label) + '</span><span class="chip c-w">' + esc(d.type) + '</span></div>').join("") +
@@ -211,6 +312,9 @@ function doneView(done) {
 liff.init({ liffId: LIFF_ID, withLoginOnExternalBrowser: true })
   .then(() => {
     if (!liff.isLoggedIn()) { liff.login(); return; }
+    const q = new URLSearchParams(location.search);
+    VIEW = q.get("view") || "";
+    if (!VIEW && q.get("liff.state")) VIEW = new URLSearchParams(q.get("liff.state").replace(/^[^?]*\?/, "")).get("view") || "";
     start();
   })
   .catch(() => showError("LINEの読み込みに失敗しました。LINEアプリから開き直してください。"));
