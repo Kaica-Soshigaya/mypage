@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>体験・入会のお申し込み｜カイカ祖師谷教室</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root { --g:#0F5F58; --g2:#E3F1EE; --o:#E8833A; --bg:#F6F4EF; --t:#1F2421; --s:#5A615D; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--t); font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; }
+  header { background:var(--g); color:#fff; padding:18px 20px; }
+  header .k { font-size:12px; letter-spacing:.08em; opacity:.9; }
+  header h1 { margin:4px 0 0; font-size:20px; }
+  main { padding:16px; max-width:520px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
+  .bubble { background:#fff; border-radius:16px 16px 16px 4px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,.06); font-size:15px; line-height:1.6; }
+  .ans { align-self:flex-end; background:var(--g2); border-radius:16px 16px 4px 16px; padding:10px 14px; font-size:15px; max-width:85%; }
+  .opts { display:flex; flex-direction:column; gap:8px; }
+  button { font:inherit; border:1px solid var(--g); background:#fff; color:var(--g); border-radius:12px; padding:13px; font-size:16px; font-weight:700; cursor:pointer; width:100%; }
+  button.main { background:var(--o); border-color:var(--o); color:#fff; }
+  button:disabled { opacity:.45; }
+  input, textarea { font:inherit; font-size:16px; width:100%; border:1px solid #D8D4CB; border-radius:10px; padding:11px; background:#fff; }
+  .step { font-size:12px; color:var(--s); }
+  .muted { font-size:12px; color:var(--s); line-height:1.6; }
+  a.btn { display:block; text-align:center; text-decoration:none; background:var(--g); color:#fff; border-radius:12px; padding:13px; font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <div class="k">カイカ祖師谷教室</div>
+  <h1>体験・入会のお申し込み</h1>
+</header>
+<main id="app"></main>
+
+<script>
+/* ===== 設定 ===== */
+const LIFF_ID = "2013427115-1diKz3ji";
+const JOIN_FORM = "https://docs.google.com/forms/d/e/1FAIpQLScKkhKqEpKltn5Mh-Kl76zfF8PFKmd0DablqaIBiIY4QmVyGg/viewform";
+const JOIN_FORM_ROBOT = "https://docs.google.com/forms/d/e/1FAIpQLSf3IPZbF3yOZvAQIL7K5gCCYKYWAu3gnvGMTtYP8aZbtJx6AQ/viewform";
+const CLASSES = ["パソコン", "スマホ", "韓国語", "英会話", "キッズ英会話", "ロボット教室"];
+const AGES = ["小学生", "中学生・高校生", "20〜30代", "40〜50代", "60代", "70代以上"];
+/* ================= */
+
+const A = {};
+const app = document.getElementById("app");
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let log = "";
+
+function say(html) { log += '<div class="bubble">' + html + '</div>'; }
+function me(text) { log += '<div class="ans">' + esc(text) + '</div>'; }
+function render(tail) { app.innerHTML = log + (tail || ""); window.scrollTo(0, document.body.scrollHeight); }
+function choices(list, fn) {
+  return '<div class="opts">' + list.map((x, i) => '<button onclick="' + fn + '(' + i + ')">' + esc(x) + '</button>').join("") + '</div>';
+}
+
+/* 1. 何をしたいか */
+function q1() {
+  say("カイカ祖師谷教室です。いくつかの質問に答えるだけで、お申し込みができます。<br>今日はどちらのご用件ですか？");
+  render(choices(["無料体験レッスンを申し込みたい", "入会の手続きをしたい", "まずは質問・相談したい"], "a1"));
+}
+function a1(i) {
+  me(["無料体験レッスンを申し込みたい", "入会の手続きをしたい", "まずは質問・相談したい"][i]);
+  if (i === 0) return q2();
+  if (i === 1) return join();
+  say("このトークに、そのままご質問をお送りください。スタッフがお返事します。");
+  render('<button onclick="closeApp()">トークにもどる</button>');
+}
+
+/* 入会 */
+function join() {
+  say("ご入会ありがとうございます。教室を選んで、入会フォームにお進みください。");
+  render('<div class="opts"><a class="btn" href="' + JOIN_FORM_ROBOT + '" target="_blank">ロボット教室の入会フォーム</a>' +
+    '<a class="btn" href="' + JOIN_FORM + '" target="_blank">ロボット教室以外の入会フォーム</a></div>' +
+    '<p class="muted">わからないことがあれば、トークにメッセージをお送りください。</p>');
+}
+
+/* 2. クラス */
+function q2() {
+  say('<span class="step">質問 1／4</span><br>ご希望のクラスを選んでください。');
+  render(choices(CLASSES, "a2"));
+}
+function a2(i) { A.cls = CLASSES[i]; me(A.cls); q3(); }
+
+/* 3. お名前・年代 */
+function q3() {
+  say('<span class="step">質問 2／4</span><br>体験される方のお名前と、ご年代を教えてください。');
+  render('<input id="nm" placeholder="お名前（例：山田 花子）" autocomplete="name">' +
+    choices(AGES, "a3") + '<p class="muted">お名前を入れてから、ご年代を選んでください。</p>');
+}
+function a3(i) {
+  const nm = document.getElementById("nm").value.trim();
+  if (!nm) { alert("お名前を入れてください"); return; }
+  A.name = nm; A.age = AGES[i]; me(nm + "（" + A.age + "）"); q4();
+}
+
+/* 4. 希望日時 */
+function q4() {
+  say('<span class="step">質問 3／4</span><br>体験のご希望の日時を教えてください。いくつか候補があると調整しやすいです。<br><span class="muted">月曜日は休校です。</span>');
+  render('<textarea id="dt" rows="3" placeholder="例：1/10（土）午前、1/14（水）15時以降"></textarea><button class="main" onclick="a4()">次へ</button>');
+}
+function a4() {
+  const v = document.getElementById("dt").value.trim();
+  if (!v) { alert("ご希望の日時を入れてください"); return; }
+  A.date = v; me(v); q5();
+}
+
+/* 5. レベル・目的 */
+function q5() {
+  say('<span class="step">質問 4／4</span><br>今のレベルや、習いたい目的を教えてください（なくても大丈夫です）。');
+  render('<textarea id="lv" rows="3" placeholder="例：パソコンはほぼ初めて。仕事でExcelを使えるようになりたい"></textarea><button class="main" onclick="a5()">確認へ</button>');
+}
+function a5() { A.level = document.getElementById("lv").value.trim(); me(A.level || "（特になし）"); confirmView(); }
+
+function message() {
+  return "【無料体験のお申し込み】\n" +
+    "クラス：" + A.cls + "\n" +
+    "お名前：" + A.name + "（" + A.age + "）\n" +
+    "希望日時：" + A.date + "\n" +
+    "レベル・目的：" + (A.level || "特になし");
+}
+
+function confirmView() {
+  say("この内容でお申し込みします。<br><br>" + esc(message()).replace(/\n/g, "<br>"));
+  render('<button class="main" id="go" onclick="send()">この内容で送る</button><button onclick="restart()">最初からやり直す</button>');
+}
+
+async function send() {
+  const b = document.getElementById("go");
+  b.disabled = true; b.textContent = "送信中…";
+  try {
+    if (liff.isInClient()) {
+      await liff.sendMessages([{ type: "text", text: message() }]);
+      say("送信しました。トークに内容が届いています。<br>スタッフから体験の日時についてお返事しますので、少しお待ちください。");
+      render('<button onclick="closeApp()">トークにもどる</button>');
+    } else {
+      throw new Error("not in LINE");
+    }
+  } catch (e) {
+    say("うまく送れませんでした。お手数ですが、下の内容をコピーしてトークに貼り付けて送ってください。");
+    render('<textarea rows="6">' + esc(message()) + '</textarea><button onclick="closeApp()">トークにもどる</button>');
+  }
+}
+
+function restart() { log = ""; Object.keys(A).forEach((k) => delete A[k]); q1(); }
+function closeApp() { if (window.liff && liff.isInClient()) liff.closeWindow(); else history.back(); }
+
+liff.init({ liffId: LIFF_ID }).then(q1).catch(q1);
+</script>
+</body>
+</html>
