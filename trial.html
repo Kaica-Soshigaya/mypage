@@ -111,14 +111,14 @@ function q1n() {
 function a1n(i) {
   A.n = i + 1; me(NUM[i]);
   loadSlots();
-  q2();
+  q3();
 }
 
 /* 2. お名前と年齢（1人目 → 2名なら2人目 → 未成年がいれば保護者さま） */
 function who(p) { return A.n === 2 ? (p === 1 ? "1人目の" : "2人目の") : ""; }
 function q2(p) {
   p = p || 1; A.p = p;
-  const head = p === 1 ? '<span class="step">質問 2／5</span><br>' : "";
+  const head = p === 1 ? '<span class="step">質問 5／5</span><br>' : "";
   if (isKids()) {
     say(head + "体験される" + who(p) + "お子さまのお名前・フリガナ・年齢を教えてください。");
     render('<div class="field"><input id="nm" placeholder="お子さまのお名前（例：山田 太郎）">' +
@@ -165,7 +165,7 @@ function setPerson(o, age, minor) {
   me(o.name + "（" + o.kana + "）\n" + age);
   if (A.p === 1 && A.n === 2) return q2(2);
   if (A.minor) return q2p();
-  q3();
+  confirmView();
 }
 function q2p() {
   say("17歳以下の方の体験・レッスンは、<b>保護者さまの同伴が必要</b>です。<br>当日ごいっしょいただく保護者さまのお名前を教えてください。");
@@ -174,7 +174,7 @@ function q2p() {
 function a2p() {
   const pn = val("pn");
   if (!pn) { alert("保護者さまのお名前を入れてください"); return; }
-  A.parent = pn; me(pn); q3();
+  A.parent = pn; me(pn); confirmView();
 }
 
 /* 3. 日時（受付表の「t」枠から） */
@@ -196,7 +196,7 @@ function q3() {
     return render('<div class="bubble muted">体験できる日時を調べています…</div>');
   }
   PICK = [];
-  say('<span class="step">質問 3／5</span><br>体験のご希望の日時を選んでください（3つまで選べます）。');
+  say('<span class="step">質問 2／5</span><br>体験のご希望の日時を選んでください（3つまで選べます）。');
   renderSlots();
 }
 function renderSlots() {
@@ -220,8 +220,8 @@ function tog(i) {
   else if (i === -1) PICK.push(-1);
   else if (PICK.filter((x) => x >= 0).length < 3) PICK.push(i);
   else { alert("選べるのは3つまでです"); return; }
-  log = log.replace(/<div class="bubble"><span class="step">質問 3／5[\s\S]*$/, "");
-  say('<span class="step">質問 3／5</span><br>体験のご希望の日時を選んでください（3つまで選べます）。');
+  log = log.replace(/<div class="bubble"><span class="step">質問 2／5[\s\S]*$/, "");
+  say('<span class="step">質問 2／5</span><br>体験のご希望の日時を選んでください（3つまで選べます）。');
   renderSlots();
   if (document.getElementById("dt")) document.getElementById("dt").value = dt;
 }
@@ -237,7 +237,7 @@ function a3() {
 
 /* 4. レベル */
 function q4() {
-  say('<span class="step">質問 4／5</span><br>' + (isKids() ? 'お子さまの今のレベル' : '今のレベル') + 'に近いものを選んでください。');
+  say('<span class="step">質問 3／5</span><br>' + (isKids() ? 'お子さまの今のレベル' : '今のレベル') + 'に近いものを選んでください。');
   render(choices(LEVELS, "a4", 2));
 }
 function a4(i) { A.level = LEVELS[i]; me(A.level); GOALS = []; q5(); }
@@ -246,10 +246,10 @@ function a4(i) { A.level = LEVELS[i]; me(A.level); GOALS = []; q5(); }
 function q5() {
   if (!GOAL[A.cls].length) {
     GOALS = [];
-    say('<span class="step">質問 5／5</span><br>体験で楽しみにしていることや、ご質問・ご要望があれば教えてください（なくても大丈夫です）。');
+    say('<span class="step">質問 4／5</span><br>体験で楽しみにしていることや、ご質問・ご要望があれば教えてください（なくても大丈夫です）。');
     return render('<textarea id="memo" rows="4" placeholder="例：英語に親しんでほしい、ものづくりが好き など"></textarea><button class="main" onclick="a5()">確認へ</button>');
   }
-  say('<span class="step">質問 5／5</span><br>習いたい目的を選んでください（いくつでも選べます）。');
+  say('<span class="step">質問 4／5</span><br>習いたい目的を選んでください（いくつでも選べます）。');
   renderGoals();
 }
 function renderGoals() {
@@ -265,8 +265,8 @@ function togG(i) {
   const memo = val("memo");
   const k = GOALS.indexOf(i);
   if (k >= 0) GOALS.splice(k, 1); else GOALS.push(i);
-  log = log.replace(/<div class="bubble"><span class="step">質問 5／5[\s\S]*$/, "");
-  say('<span class="step">質問 5／5</span><br>習いたい目的を選んでください（いくつでも選べます）。');
+  log = log.replace(/<div class="bubble"><span class="step">質問 4／5[\s\S]*$/, "");
+  say('<span class="step">質問 4／5</span><br>習いたい目的を選んでください（いくつでも選べます）。');
   renderGoals();
   document.getElementById("memo").value = memo;
 }
@@ -274,7 +274,7 @@ function a5() {
   A.goals = GOALS.sort((a, b) => a - b).map((i) => GOAL[A.cls][i]);
   A.memo = val("memo");
   me(GOAL[A.cls].length ? (A.goals.join("・") || "（選択なし）") + (A.memo ? "\n" + A.memo : "") : (A.memo || "（なし）"));
-  confirmView();
+  q2();
 }
 
 function message() {
