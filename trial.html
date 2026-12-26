@@ -31,6 +31,7 @@
   .sub { font-size:12px; color:var(--s); font-weight:400; }
   a.btn { display:block; text-align:center; text-decoration:none; background:var(--g); color:#fff; border-radius:12px; padding:13px; font-weight:700; }
   .field { display:flex; flex-direction:column; gap:8px; }
+    button, a.btn { touch-action:manipulation; -webkit-tap-highlight-color:transparent; } button:active, a.btn:active { opacity:.6; }
 </style>
 </head>
 <body>
@@ -300,7 +301,7 @@ async function send() {
   const b = document.getElementById("go");
   b.disabled = true; b.textContent = "送信中…";
   try {
-    if (!(window.liff && liff.isInClient())) throw new Error("not in LINE");
+        await LIFF_READY;if (!(window.liff && liff.isInClient())) throw new Error("not in LINE");
     // 教室の「体験申込」シートに記録（失敗してもトークには送る）
     try {
       const data = { cls: A.cls, n: A.n || 1, name: A.name, kana: A.kana, age: A.age, name2: A.name2 || "", kana2: A.kana2 || "", age2: A.age2 || "",
@@ -319,7 +320,8 @@ async function send() {
 function restart() { log = ""; Object.keys(A).forEach((k) => delete A[k]); q0(); }
 function closeApp() { if (window.liff && liff.isInClient()) liff.closeWindow(); else history.back(); }
 
-liff.init({ liffId: LIFF_ID }).then(q0).catch(q0);
+q0();
+const LIFF_READY = liff.init({ liffId: LIFF_ID }).catch(function () {});
 </script>
 </body>
 </html>
