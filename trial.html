@@ -88,9 +88,9 @@ function a0(i) {
       say("ご入会ありがとうございます。下のボタンから入会フォームにお進みください。");
     return render('<div class="opts"><a class="btn" href="' + JOIN_FORM + '" target="_blank">入会フォームを開く</a></div>');  
   }
-    say("トークにもどります。そのままご質問をお送りください。スタッフがお返事します。");
+  say("下の「トークにもどる」を押してください。<br>トークの画面で、左下のキーボードのマーク（⌨）を押すと、ご質問を入力できます。スタッフがお返事します。");
   render('<button onclick="closeApp()">トークにもどる</button>');
-  LIFF_READY.then(function () { setTimeout(function () { if (window.liff && liff.isInClient()) liff.closeWindow(); }, 800); });
+  
 }
 
 /* 1. クラス */
