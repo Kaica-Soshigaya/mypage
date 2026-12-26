@@ -84,9 +84,8 @@ function a0(i) {
   me(Q0[i]);
   if (i === 0) return q1();
   if (i === 1) {
-    say("ご入会ありがとうございます。教室を選んで、入会フォームにお進みください。");
-    return render('<div class="opts"><a class="btn" href="' + JOIN_FORM_ROBOT + '" target="_blank">ロボット教室の入会フォーム</a>' +
-      '<a class="btn" href="' + JOIN_FORM + '" target="_blank">ロボット教室以外の入会フォーム</a></div>');
+      say("ご入会ありがとうございます。下のボタンから入会フォームにお進みください。");
+    return render('<div class="opts"><a class="btn" href="' + JOIN_FORM + '" target="_blank">入会フォームを開く</a></div>');  
   }
   say("このトークに、そのままご質問をお送りください。スタッフがお返事します。");
   render('<button onclick="closeApp()">トークにもどる</button>');
