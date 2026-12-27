@@ -142,18 +142,18 @@ function yoyakuView() {
   const list = m.lessons.map((l) =>
     '<div class="row"><div><div style="font-size:15px' + (l.past ? ';color:#6B716D' : '') + '">' + esc(l.label) + '</div><div class="muted">' + esc(l.room) + '</div></div>' +
     '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="chip ' + chipClass(l.status) + '">' + esc(l.status) + '</span>' +
-    (l.canCancel ? '<button class="btn-s" onclick="cancelView(\'' + esc(l.key) + '\')">お休みにする</button>' : '') + '</div></div>').join("") ||
+    (l.canCancel ? '<button class="btn-s" onclick="cancelView(\'' + esc(l.key) + '\')">キャンセルする</button>' : '') + '</div></div>').join("") ||
     '<div class="muted">表示できるご予約はありません</div>';
   show(
     '<div class="muted" style="text-align:right">' + esc(m.asOf) + ' 時点の内容です</div>' +
     '<div class="card"><div class="muted" style="font-weight:700">次回のレッスン</div>' + next + '</div>' +
-    '<div class="card"><h2>ご予約</h2><p class="muted" style="margin:0 0 6px">お休みする日は「お休みにする」を押してください（前日まで）。当日のお休みは教室にお電話ください。</p>' + list + '</div>' +
+    '<div class="card"><h2>ご予約</h2><p class="muted" style="margin:0 0 6px">キャンセルする日は「キャンセルする」を押してください。レッスン開始1時間前を過ぎてからのキャンセルは、欠席の扱いになります。</p>' + list + '</div>' +
     '<div class="card"><h2>' + esc(m.monthLabel) + 'の回数と振替</h2><div class="grid3">' +
       '<div class="tile" style="background:var(--g2)"><span>予約・受講</span><b style="color:var(--g)">' + m.booked + '</b></div>' +
       '<div class="tile" style="background:#F1EFEA"><span>1か月の回数</span><b>' + m.perMonth + '</b></div>' +
       '<div class="tile" style="background:#FFF3E6"><span>振替できる</span><b style="color:#A8501A">' + m.makeup + '</b></div></div>' +
       (m.makeup > 0 ? '<button class="btn-o" style="margin-top:12px" onclick="bookView()">振替の日を選ぶ</button>'
-                    : '<p class="muted" style="margin:10px 0 0">いま振替できる回数はありません。お休みの連絡をすると、振替の日を選べるようになります。</p>') +
+                    : '<p class="muted" style="margin:10px 0 0">いま振替できる回数はありません。キャンセルの連絡をすると、振替の日を選べるようになります。</p>') +
       '<p class="muted" style="margin:10px 0 0">振替は翌月末までにご予約ください。回数は目安です。</p></div>' +
     '<button class="btn-w" onclick="mainView()">マイページ（コース・進捗・請求）を見る</button>' +
     footer());
@@ -166,17 +166,18 @@ function footer() {
     (L.year ? '<a class="btn btn-w" href="' + esc(L.year) + '" target="_blank">年間スケジュール</a>' : '') +
     (L.tel ? '<a class="btn btn-w" href="tel:' + esc(String(L.tel).replace(/-/g, "")) + '">教室に電話</a>' : '') +
     '<a class="btn btn-w" href="kiyaku.html">入会約款・教室規約</a>' +
-    '</div><p class="muted">このページはご本人専用です。キャンセル・変更はレッスン前日までにご連絡ください。</p>';
+    '</div><p class="muted">このページはご本人専用です。キャンセルは「予約・お休み」の画面から、そのほかのご連絡はLINEのトークでお願いします。</p>';
 }
 
 /* お休みの連絡 */
 function cancelView(key) {
   const l = ME.lessons.filter((x) => x.key === key)[0];
   if (!l) return mainView();
-  show('<div class="card"><h2>お休みの連絡</h2><div class="big" style="font-size:20px">' + esc(l.label) + '</div>' +
-    '<p class="muted">この日をお休みにします。振替の日は、あとで「振替の希望を出す」から選べます。</p>' +
+  show('<div class="card"><h2>キャンセルの連絡</h2><div class="big" style="font-size:20px">' + esc(l.label) + '</div>' +
+    (l.late ? '<p style="color:#C0392B;font-weight:700">レッスン開始1時間前を過ぎているため、欠席の扱いになります（振替はできません）。</p>'
+            : '<p class="muted">この日をキャンセルします。振替の日は、あとで「振替の日を選ぶ」から選べます。</p>') +
     '<label>教室へのメッセージ（なくてもOK）<textarea id="f-msg" rows="3"></textarea></label></div>' +
-    '<button class="btn-o" id="f-go" onclick="sendCancel(\'' + esc(key) + '\')">お休みを連絡する</button>' +
+    '<button class="btn-o" id="f-go" onclick="sendCancel(\'' + esc(key) + '\')">キャンセルを連絡する</button>' +
     '<button class="btn-w" onclick="yoyakuView()">もどる</button>');
 }
 async function sendCancel(key) {
@@ -245,7 +246,7 @@ function trialView() {
     (t.status === "キャンセル希望" ? '' :
       '<button class="btn-o" onclick="trialChangeView()">日時を変えたい</button>' +
       '<button class="btn-w" onclick="trialCancelView()">キャンセルしたい</button>') +
-    '<p class="muted">前日・当日の変更は、このトークか教室へのお電話でご連絡ください。</p>' +
+    '<p class="muted">前日・当日の変更は、このトークでご連絡ください。</p>' +
     '<button class="btn-w" onclick="linkView()">会員の方はこちら（会員No.を入れる）</button>' + footer());
 }
 async function trialChangeView() {

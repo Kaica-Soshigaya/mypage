@@ -31,7 +31,7 @@
   .sub { font-size:12px; color:var(--s); font-weight:400; }
   a.btn { display:block; text-align:center; text-decoration:none; background:var(--g); color:#fff; border-radius:12px; padding:13px; font-weight:700; }
   .field { display:flex; flex-direction:column; gap:8px; }
-    button, a.btn { touch-action:manipulation; -webkit-tap-highlight-color:transparent; } button:active, a.btn:active { opacity:.6; }
+  button, a.btn { touch-action:manipulation; -webkit-tap-highlight-color:transparent; } button:active, a.btn:active { opacity:.6; }
 </style>
 </head>
 <body>
@@ -49,10 +49,11 @@ const JOIN_FORM = "https://docs.google.com/forms/d/14VDpnN6psmFXcSEbrtzYsrW2DHsQ
 const JOIN_FORM_ROBOT = "https://docs.google.com/forms/d/14VDpnN6psmFXcSEbrtzYsrW2DHsQfI0h54NXgftnAOQ/viewform";
 const CLASSES = ["パソコン", "スマホ", "韓国語", "英会話", "キッズ英会話", "ロボット教室"];
 const KIDS = ["キッズ英会話", "ロボット教室"];
+const DUR = { "パソコン": 75, "スマホ": 60, "韓国語": 60, "英会話": 60, "キッズ英会話": 60, "ロボット教室": 60 };  // 体験の時間（分）
 const AGES = ["19歳以下", "20代", "30代", "40代", "50代", "60代", "70代", "80代以上"];
 const LEVELS = ["はじめて", "初心者", "少し経験がある", "経験者"];
 const GOAL = {
-  "パソコン": ["基本の操作", "タッチタイピング（ブラインドタッチ）", "Word・Excel", "仕事・資格", "趣味"],
+  "パソコン": ["基本の操作", "タッチタイピング（ブラインドタッチ）", "Word", "Excel", "PowerPoint", "MOS", "仕事・資格", "趣味", "それ以外の内容"],
   "スマホ": ["基本の操作", "LINE・写真", "アプリ・キャッシュレス", "困りごとの相談"],
   "韓国語": ["旅行", "K-POP・ドラマ", "検定・仕事", "趣味・友達づくり"],
   "英会話": ["旅行", "仕事", "趣味", "試験（英検・TOEIC）"],
@@ -85,12 +86,11 @@ function a0(i) {
   me(Q0[i]);
   if (i === 0) return q1();
   if (i === 1) {
-      say("ご入会ありがとうございます。下のボタンから入会フォームにお進みください。");
-    return render('<div class="opts"><a class="btn" href="' + JOIN_FORM + '" target="_blank">入会フォームを開く</a></div>');  
+    say("ご入会ありがとうございます。下のボタンから入会フォームにお進みください。");
+    return render('<div class="opts"><a class="btn" href="' + JOIN_FORM + '" target="_blank">入会フォームを開く</a></div>');
   }
   say("下の「トークにもどる」を押してください。<br>トークの画面で、左下のキーボードのマーク（⌨）を押すと、ご質問を入力できます。スタッフがお返事します。");
   render('<button onclick="closeApp()">トークにもどる</button>');
-  
 }
 
 /* 1. クラス */
@@ -106,7 +106,7 @@ function a1(i) {
 /* 1-2. 人数（代表の方が2名で申し込むときだけ2名） */
 const NUM = ["1名", "2名（ご家族・お友達といっしょに）"];
 function q1n() {
-  say("体験されるのは何名ですか？<br><span class=\"muted\">2名までお申し込みいただけます。</span>");
+  say("体験されるのは何名ですか？<br><span class=\"muted\">体験は講師と1対1のプライベートレッスンで行います。ご家族・ご友人といっしょに、2名までお申し込みいただけます。</span>");
   render(choices(NUM, "a1n"));
 }
 function a1n(i) {
@@ -197,7 +197,7 @@ function q3() {
     return render('<div class="bubble muted">体験できる日時を調べています…</div>');
   }
   PICK = [];
-  say('<span class="step">質問 2／5</span><br>体験のご希望の日時を選んでください（3つまで選べます）。');
+  say('<span class="step">質問 2／5</span><br>体験のご希望の日時を選んでください（3つまで選べます）。<br><span class="muted">' + A.cls + 'の体験は約' + (DUR[A.cls] || 60) + '分です。</span>');
   renderSlots();
 }
 function renderSlots() {
@@ -222,7 +222,7 @@ function tog(i) {
   else if (PICK.filter((x) => x >= 0).length < 3) PICK.push(i);
   else { alert("選べるのは3つまでです"); return; }
   log = log.replace(/<div class="bubble"><span class="step">質問 2／5[\s\S]*$/, "");
-  say('<span class="step">質問 2／5</span><br>体験のご希望の日時を選んでください（3つまで選べます）。');
+  say('<span class="step">質問 2／5</span><br>体験のご希望の日時を選んでください（3つまで選べます）。<br><span class="muted">' + A.cls + 'の体験は約' + (DUR[A.cls] || 60) + '分です。</span>');
   renderSlots();
   if (document.getElementById("dt")) document.getElementById("dt").value = dt;
 }
@@ -259,7 +259,10 @@ function renderGoals() {
     const on = GOALS.indexOf(i) >= 0;
     return '<button class="chk' + (on ? ' on' : '') + '" onclick="togG(' + i + ')"><span class="box">' + (on ? '✓' : '') + '</span><span>' + esc(g) + '</span></button>';
   }).join("") + '</div>';
-  html += '<textarea id="memo" rows="3" placeholder="そのほか、伝えたいことがあればどうぞ（なくても大丈夫です）"></textarea><button class="main" onclick="a5()">確認へ</button>';
+  const oi = list.indexOf("それ以外の内容");
+  const needMemo = oi >= 0 && GOALS.indexOf(oi) >= 0;
+  html += (needMemo ? '<p class="muted">習いたい内容によっては、体験をお受けできない場合があります。下の欄に、習いたい内容を書いてください。</p>' : '') +
+    '<textarea id="memo" rows="3" placeholder="' + (needMemo ? '習いたい内容（例：Accessを使いたい）' : 'そのほか、伝えたいことがあればどうぞ（なくても大丈夫です）') + '"></textarea><button class="main" onclick="a5()">確認へ</button>';
   render(html);
 }
 function togG(i) {
@@ -272,6 +275,11 @@ function togG(i) {
   document.getElementById("memo").value = memo;
 }
 function a5() {
+  const otherIdx = GOAL[A.cls].indexOf("それ以外の内容");
+  if (otherIdx >= 0 && GOALS.indexOf(otherIdx) >= 0 && !val("memo")) {
+    alert("「それ以外の内容」を選んだ方は、習いたい内容を下の欄に書いてください");
+    return;
+  }
   A.goals = GOALS.sort((a, b) => a - b).map((i) => GOAL[A.cls][i]);
   A.memo = val("memo");
   me(GOAL[A.cls].length ? (A.goals.join("・") || "（選択なし）") + (A.memo ? "\n" + A.memo : "") : (A.memo || "（なし）"));
@@ -302,7 +310,8 @@ async function send() {
   const b = document.getElementById("go");
   b.disabled = true; b.textContent = "送信中…";
   try {
-        await LIFF_READY;if (!(window.liff && liff.isInClient())) throw new Error("not in LINE");
+    await LIFF_READY;
+    if (!(window.liff && liff.isInClient())) throw new Error("not in LINE");
     // 教室の「体験申込」シートに記録（失敗してもトークには送る）
     try {
       const data = { cls: A.cls, n: A.n || 1, name: A.name, kana: A.kana, age: A.age, name2: A.name2 || "", kana2: A.kana2 || "", age2: A.age2 || "",
