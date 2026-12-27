@@ -142,6 +142,7 @@ function yoyakuView() {
   const list = m.lessons.map((l) =>
     '<div class="row"><div><div style="font-size:15px' + (l.past ? ';color:#6B716D' : '') + '">' + esc(l.label) + '</div><div class="muted">' + esc(l.room) + '</div></div>' +
     '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="chip ' + chipClass(l.status) + '">' + esc(l.status) + '</span>' +
+    (l.canLate ? '<button class="btn-s" onclick="lateView(\'' + esc(l.key) + '\')">遅刻の連絡</button>' : '') +
     (l.canCancel ? '<button class="btn-s" onclick="cancelView(\'' + esc(l.key) + '\')">キャンセルする</button>' : '') + '</div></div>').join("") ||
     '<div class="muted">表示できるご予約はありません</div>';
   show(
@@ -187,6 +188,45 @@ async function sendCancel(key) {
     if (!res.ok) return showError(res.error);
     doneView(res.done);
   } catch (e) { showError("通信できませんでした。もう一度お試しください。"); }
+}
+
+/* 遅刻の連絡（レッスン当日の開始2時間前から開始15分後まで） */
+const LATE = ["5分ほど", "10分ほど", "15分以上"];
+let LATE_PICK = "";
+function lateView(key) {
+  const l = ME.lessons.filter((x) => x.key === key)[0];
+  if (!l) return yoyakuView();
+  show('<div class="card"><h2>遅刻の連絡</h2><div class="big" style="font-size:20px">' + esc(l.label) + '</div>' +
+    '<p class="muted">どのくらい遅れそうですか？</p>' +
+    LATE.map((m, i) => '<button class="slot' + (LATE_PICK === m ? ' on' : '') + '" onclick="latePick(\'' + esc(key) + '\',' + i + ')">' +
+      '<span class="box">' + (LATE_PICK === m ? '✓' : '') + '</span><span style="flex:1">' + esc(m) + '遅れます</span></button>').join("") +
+    '<label>教室へのメッセージ（なくてもOK）<textarea id="f-msg" rows="2"></textarea></label></div>' +
+    '<button class="btn-o" id="f-go" onclick="sendLate(\'' + esc(key) + '\')">遅刻を連絡する</button>' +
+    '<button class="btn-w" onclick="LATE_PICK=\'\';yoyakuView()">もどる</button>');
+}
+function latePick(key, i) {
+  const msg = $("f-msg") ? $("f-msg").value : "";
+  LATE_PICK = LATE[i]; lateView(key);
+  if ($("f-msg")) $("f-msg").value = msg;
+}
+async function sendLate(key) {
+  if (!LATE_PICK) { alert("遅れる時間を選んでください"); return; }
+  const l = ME.lessons.filter((x) => x.key === key)[0];
+  const msg = $("f-msg").value;
+  $("f-go").disabled = true; $("f-go").textContent = "送信中…";
+  try {
+    const res = await api("request", { type: "late", key: key, min: LATE_PICK, message: msg });
+    if (!res.ok) return showError(res.error);
+    // トークにも送る（教室のLINEで気づけるように）
+    try {
+      if (liff.isInClient()) await liff.sendMessages([{ type: "text",
+        text: "【遅刻のご連絡】" + l.label + " ロボット教室\n" + LATE_PICK + "遅れます" + (msg ? "\n" + msg : "") }]);
+    } catch (e) { /* トークに送れなくても受付はできている */ }
+    LATE_PICK = "";
+    show('<div class="card center"><h2>遅刻の連絡を受け付けました</h2>' +
+      '<p>' + esc(l.label) + '</p><p class="muted">お気をつけてお越しください。</p></div>' +
+      '<button class="btn-g" onclick="start()">マイページにもどる</button>');
+  } catch (e) { showError("通信できませんでした。お手数ですが、このトークで教室にご連絡ください。"); }
 }
 
 /* 振替の希望 */
