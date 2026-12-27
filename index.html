@@ -110,16 +110,17 @@ function linkView(err) {
   else header("はじめての方", "最初の1回だけ入力してください");
   show((err ? '<div class="err">' + esc(err) + '</div>' : '') +
     '<div class="card"><h2>' + (ADDING ? 'ほかの方をこのLINEに追加する' : 'マイページとLINEをつなぐ') + '</h2>' +
-    '<p class="muted">教室からお知らせした「会員No.」と「確認コード」を入れてください。' + (ADDING ? '追加すると、画面の上で表示する方を切り替えられます。' : '2回目からは入力なしで開きます。') + '</p>' +
+    '<p class="muted">「会員No.」と、教室にお届けの「携帯電話番号の下4けた」を入れてください。教室からお知らせした確認コードでもつなげます。' + (ADDING ? '追加すると、画面の上で表示する方を切り替えられます。' : '2回目からは入力なしで開きます。') + '</p>' +
     '<div style="display:flex;flex-direction:column;gap:12px">' +
     '<label>会員No.<input id="f-no" inputmode="numeric" autocomplete="off"></label>' +
-    '<label>確認コード（6けた）<input id="f-code" inputmode="numeric" autocomplete="off"></label>' +
+    '<label>携帯電話番号の下4けた（または確認コード）<input id="f-code" inputmode="numeric" autocomplete="off"></label>' +
+    '<p class="muted" style="margin:0;font-size:12px">会員No.がわからないときは、このトークで教室にお問い合わせください。</p>' +
     '<button class="btn-g" id="f-go" onclick="doLink()">つなぐ</button></div></div>' +
     (ADDING ? '<button class="btn-w" onclick="ADDING=false;home()">もどる</button>' : footer()));
 }
 async function doLink() {
   const no = $("f-no").value.trim(), code = $("f-code").value.trim();
-  if (!no || !code) return linkView("会員No.と確認コードを入れてください");
+  if (!no || !code) return linkView("会員No.と携帯電話番号の下4けたを入れてください");
   $("f-go").disabled = true; $("f-go").textContent = "確認中…";
   try {
     const res = await api("link", { no: no, code: code });
@@ -138,9 +139,9 @@ function chipClass(st) {
 function mainView() {
   const m = ME;
   header(m.name + " さん", "会員No. " + m.no);
-  if (m.room === "パソコン") return show(whoBar() +
+  if (m.room !== "ロボット") return show(whoBar() +
     '<div class="card"><h2>ご契約のコース</h2>' +
-      '<div class="row"><span>教室</span><b>パソコン教室</b></div>' +
+      '<div class="row"><span>教室</span><b>' + esc((m.classes || []).join("・") || "—") + '</b></div>' +
       '<p class="muted" style="margin:8px 0 0">コースと残りのコマ数の表示は<b>準備中</b>です。</p></div>' +
     '<div class="card"><h2>ご請求・お支払い</h2>' +
       '<p class="muted" style="margin:0">月謝のご請求とお支払いの状況は<b>準備中</b>です。</p></div>' +
@@ -172,12 +173,13 @@ function home() {
 /* 予約・お休み：次回のレッスン・ご予約・お休みの連絡・振替 */
 function yoyakuView() {
   const m = ME;
-  const pc = m.room === "パソコン";
-  header("予約・お休み", m.name + " さん　｜　" + (pc ? "パソコン教室" : "ロボット教室（" + m.course + "）"));
+  const pc = m.room !== "ロボット";
+  header("予約・お休み", m.name + " さん　｜　" + (pc ? ((m.classes || []).join("・") || "教室") : "ロボット教室（" + m.course + "）"));
   const next = m.next ? '<div class="big">' + esc(m.next.label) + '</div><div class="muted">' + esc(m.next.room) + '</div>'
                       : '<div class="muted">次回のご予約はまだ入っていません</div>';
   const list = m.lessons.map((l) =>
-    '<div class="row"><div><div style="font-size:15px' + (l.past ? ';color:#6B716D' : '') + '">' + esc(l.label) + '</div><div class="muted">' + esc(l.room) + '</div></div>' +
+    '<div class="row"><div><div style="font-size:15px' + (l.past ? ';color:#6B716D' : '') + '">' + esc(l.label) + '</div><div class="muted">' + esc(l.room) + '</div>' +
+    (pc && l.canCancel ? '<div class="muted" style="font-size:12px">キャンセル期限：' + esc(l.deadline) + '</div>' : '') + '</div>' +
     '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="chip ' + chipClass(l.status) + '">' + esc(l.status) + '</span>' +
     (l.canLate ? '<button class="btn-s" onclick="lateView(\'' + esc(l.key) + '\')">遅刻の連絡</button>' : '') +
     (l.canCancel ? '<button class="btn-s" onclick="cancelView(\'' + esc(l.key) + '\')">キャンセルする</button>' : '') + '</div></div>').join("") ||
@@ -185,7 +187,7 @@ function yoyakuView() {
   show(whoBar() +
     '<div class="muted" style="text-align:right">' + esc(m.asOf) + ' 時点の内容です</div>' +
     '<div class="card"><div class="muted" style="font-weight:700">次回のレッスン</div>' + next + '</div>' +
-    '<div class="card"><h2>ご予約</h2><p class="muted" style="margin:0 0 6px">キャンセルする日は「キャンセルする」を押してください。レッスン開始1時間前を過ぎてからのキャンセルは、欠席の扱いになります。</p>' + list + '</div>' +
+    '<div class="card"><h2>ご予約</h2><p class="muted" style="margin:0 0 6px">キャンセルする日は「キャンセルする」を押してください。' + (pc ? 'キャンセルの期限（パソコン・スマホ・キッズ英会話のグループはレッスン開始1時間前、英会話・韓国語・キッズ英会話のプライベートは前日20時）を過ぎてからのキャンセルは、欠席の扱いになります。' : 'レッスン開始1時間前を過ぎてからのキャンセルは、欠席の扱いになります。') + '</p>' + list + '</div>' +
     (pc ? '<div class="card"><h2>ご予約の追加・変更</h2><p class="muted" style="margin:0">新しい予約や日時の変更は、LINEのトークでご希望の日時をお知らせください。</p></div>' :
     '<div class="card"><h2>' + esc(m.monthLabel) + 'の回数と振替</h2><div class="grid3">' +
       '<div class="tile" style="background:var(--g2)"><span>予約・受講</span><b style="color:var(--g)">' + m.booked + '</b></div>' +
@@ -214,8 +216,8 @@ function cancelView(key) {
   const l = ME.lessons.filter((x) => x.key === key)[0];
   if (!l) return mainView();
   show('<div class="card"><h2>キャンセルの連絡</h2><div class="big" style="font-size:20px">' + esc(l.label) + '</div>' +
-    (l.late ? '<p style="color:#C0392B;font-weight:700">レッスン開始1時間前を過ぎているため、欠席の扱いになります' + (ME.room === "パソコン" ? '（受講したコマとして数えます）' : '（振替はできません）') + '。</p>'
-            : (ME.room === "パソコン" ? '<p class="muted">この日をキャンセルします。キャンセルしたコマは、ほかの日に受けられます。</p>'
+    (l.late ? '<p style="color:#C0392B;font-weight:700">キャンセルの期限（' + (l.rule === "前日20時" ? '前日20時' : 'レッスン開始1時間前') + '）を過ぎているため、欠席の扱いになります' + (l.cls === "パソコン" ? '（受講したコマとして数えます）' : '（振替はできません）') + '。</p>'
+            : (ME.room !== "ロボット" ? '<p class="muted">この日をキャンセルします。キャンセルした分は、ほかの日に受けられます。</p>'
                                        : '<p class="muted">この日をキャンセルします。振替の日は、あとで「振替の日を選ぶ」から選べます。</p>')) +
     '<label>教室へのメッセージ（なくてもOK）<textarea id="f-msg" rows="3"></textarea></label></div>' +
     '<button class="btn-o" id="f-go" onclick="sendCancel(\'' + esc(key) + '\')">キャンセルを連絡する</button>' +
@@ -260,7 +262,7 @@ async function sendLate(key) {
     // トークにも送る（教室のLINEで気づけるように）
     try {
       if (liff.isInClient()) await liff.sendMessages([{ type: "text",
-        text: "【遅刻のご連絡】" + l.label + " " + (ME.room === "パソコン" ? "パソコン教室" : "ロボット教室") + "\n" + LATE_PICK + "遅れます" + (msg ? "\n" + msg : "") }]);
+        text: "【遅刻のご連絡】" + l.label + " " + (ME.room === "ロボット" ? "ロボット教室" : (l.cls || "") + "教室") + "\n" + LATE_PICK + "遅れます" + (msg ? "\n" + msg : "") }]);
     } catch (e) { /* トークに送れなくても受付はできている */ }
     LATE_PICK = "";
     show('<div class="card center"><h2>遅刻の連絡を受け付けました</h2>' +
