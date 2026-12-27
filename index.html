@@ -58,12 +58,13 @@ const LIFF_ID = "2013427115-1diKz3ji";
 const API_URL = "https://script.google.com/macros/s/AKfycbwz5c8T_yVU7sjfxE9gZckTSpc8ss0aFVB7OV7kVPGOb1_VaU5mgPSy44_nnBleNT2V/exec";
 /* ===================== */
 
-let ME = null, PICK = {}, VIEW = "";
+let ME = null, PICK = {}, VIEW = "", CUR = "", ADDING = false;
+try { CUR = localStorage.getItem("mp_cur") || ""; } catch (e) {}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 async function api(action, data) {
-  const body = Object.assign({ action: action, idToken: liff.getIDToken() }, data || {});
+  const body = Object.assign({ action: action, idToken: liff.getIDToken() }, (action === "me" || action === "request") && CUR ? { no: CUR } : {}, data || {});
   const r = await fetch(API_URL, { method: "POST", body: JSON.stringify(body) });
   return r.json();
 }
@@ -77,23 +78,44 @@ async function start() {
     show('<div class="card center muted">読み込み中です…</div>');
     const res = await api("me");
     if (!res.ok) return showError(res.error);
-    ME = res;
+    setMe(res);
     if (!res.linked) return res.trial ? trialView() : linkView();
-    if (res.notReady) { header(res.name + " さん", "会員No. " + res.no); return show('<div class="card">' + esc(res.room) + 'のマイページは準備中です。もうしばらくお待ちください。</div>' + footer()); }
     home();
   } catch (e) { showError("通信できませんでした。電波のよい所で開き直してください。"); }
 }
 
-/* はじめの1回：会員No.と確認コード */
+function setMe(res) {
+  ME = res;
+  if (res && res.no) { CUR = res.no; try { localStorage.setItem("mp_cur", CUR); } catch (e) {} }
+}
+
+/* 兄弟・ご家族など、このLINEにつながっている人を切り替える */
+function whoBar() {
+  const p = (ME && ME.people) || [];
+  if (p.length < 2) return "";
+  return '<div class="card" style="padding:12px"><div class="muted" style="margin-bottom:8px">表示する方を選んでください</div><div style="display:flex;flex-wrap:wrap;gap:8px">' +
+    p.map((x) => '<button class="' + (x.no === ME.no ? 'btn-g' : 'btn-w') + '" style="width:auto;padding:8px 14px;margin:0" onclick="switchTo(\'' + esc(x.no) + '\')">' +
+      esc(String(x.name || x.no).split(/[\s　]/).pop() || x.no) + '</button>').join("") + '</div></div>';
+}
+async function switchTo(no) {
+  if (ME && no === ME.no) return;
+  CUR = no; try { localStorage.setItem("mp_cur", CUR); } catch (e) {}
+  start();
+}
+function addView() { ADDING = true; linkView(); }
+
+/* はじめの1回：会員No.と確認コード（ほかの方を追加するときも同じ） */
 function linkView(err) {
-  header("はじめての方", "最初の1回だけ入力してください");
+  if (ADDING) header("ほかの方を追加", "ごきょうだい・ご家族の会員No.を入れてください");
+  else header("はじめての方", "最初の1回だけ入力してください");
   show((err ? '<div class="err">' + esc(err) + '</div>' : '') +
-    '<div class="card"><h2>マイページとLINEをつなぐ</h2>' +
-    '<p class="muted">教室からお知らせした「会員No.」と「確認コード」を入れてください。2回目からは入力なしで開きます。</p>' +
+    '<div class="card"><h2>' + (ADDING ? 'ほかの方をこのLINEに追加する' : 'マイページとLINEをつなぐ') + '</h2>' +
+    '<p class="muted">教室からお知らせした「会員No.」と「確認コード」を入れてください。' + (ADDING ? '追加すると、画面の上で表示する方を切り替えられます。' : '2回目からは入力なしで開きます。') + '</p>' +
     '<div style="display:flex;flex-direction:column;gap:12px">' +
     '<label>会員No.<input id="f-no" inputmode="numeric" autocomplete="off"></label>' +
     '<label>確認コード（6けた）<input id="f-code" inputmode="numeric" autocomplete="off"></label>' +
-    '<button class="btn-g" id="f-go" onclick="doLink()">つなぐ</button></div></div>' + footer());
+    '<button class="btn-g" id="f-go" onclick="doLink()">つなぐ</button></div></div>' +
+    (ADDING ? '<button class="btn-w" onclick="ADDING=false;home()">もどる</button>' : footer()));
 }
 async function doLink() {
   const no = $("f-no").value.trim(), code = $("f-code").value.trim();
@@ -102,7 +124,7 @@ async function doLink() {
   try {
     const res = await api("link", { no: no, code: code });
     if (!res.ok) return linkView(res.error);
-    ME = res; home();
+    ADDING = false; setMe(res); home();
   } catch (e) { linkView("通信できませんでした。もう一度お試しください。"); }
 }
 
@@ -116,7 +138,7 @@ function chipClass(st) {
 function mainView() {
   const m = ME;
   header(m.name + " さん", "会員No. " + m.no);
-  show(
+  show(whoBar() +
     '<div class="card"><h2>ご契約のコース</h2>' +
       '<div class="row"><span>教室</span><b>ロボット教室</b></div>' +
       '<div class="row"><span>コース</span><b>' + esc(m.course) + '</b></div>' +
@@ -131,7 +153,13 @@ function mainView() {
 }
 
 /* 開いたボタンで最初の画面を変える（リッチメニュー「予約・お休み」は ?view=yoyaku） */
-function home() { if (VIEW === "yoyaku") yoyakuView(); else mainView(); }
+function home() {
+  if (ME && ME.notReady) {
+    header(ME.name + " さん", "会員No. " + ME.no);
+    return show(whoBar() + '<div class="card">' + esc(ME.room) + 'のマイページは準備中です。もうしばらくお待ちください。</div>' + footer());
+  }
+  if (VIEW === "yoyaku") yoyakuView(); else mainView();
+}
 
 /* 予約・お休み：次回のレッスン・ご予約・お休みの連絡・振替 */
 function yoyakuView() {
@@ -145,7 +173,7 @@ function yoyakuView() {
     (l.canLate ? '<button class="btn-s" onclick="lateView(\'' + esc(l.key) + '\')">遅刻の連絡</button>' : '') +
     (l.canCancel ? '<button class="btn-s" onclick="cancelView(\'' + esc(l.key) + '\')">キャンセルする</button>' : '') + '</div></div>').join("") ||
     '<div class="muted">表示できるご予約はありません</div>';
-  show(
+  show(whoBar() +
     '<div class="muted" style="text-align:right">' + esc(m.asOf) + ' 時点の内容です</div>' +
     '<div class="card"><div class="muted" style="font-weight:700">次回のレッスン</div>' + next + '</div>' +
     '<div class="card"><h2>ご予約</h2><p class="muted" style="margin:0 0 6px">キャンセルする日は「キャンセルする」を押してください。レッスン開始1時間前を過ぎてからのキャンセルは、欠席の扱いになります。</p>' + list + '</div>' +
@@ -167,7 +195,8 @@ function footer() {
     (L.year ? '<a class="btn btn-w" href="' + esc(L.year) + '" target="_blank">年間スケジュール</a>' : '') +
     (L.tel ? '<a class="btn btn-w" href="tel:' + esc(String(L.tel).replace(/-/g, "")) + '">教室に電話</a>' : '') +
     '<a class="btn btn-w" href="kiyaku.html">入会約款・教室規約</a>' +
-    '</div><p class="muted">このページはご本人専用です。キャンセルは「予約・お休み」の画面から、そのほかのご連絡はLINEのトークでお願いします。</p>';
+    (ME && ME.linked ? '<button class="btn-w" onclick="addView()">ほかの方を追加する</button>' : '') +
+    '</div><p class="muted">このページはご本人・ご家族専用です。キャンセルは「予約・お休み」の画面から、そのほかのご連絡はLINEのトークでお願いします。</p>';
 }
 
 /* お休みの連絡 */
