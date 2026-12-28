@@ -283,13 +283,13 @@ async function sendCancel(key) {
     if (mode === "pick") {
       const isPc = l.cls === "パソコン";
       show('<div class="card center"><h2>キャンセルを受け付けました</h2><p class="muted">続けて、空いている日時を調べています…</p></div>');
-      const me = await api("me");
+      const me = res.me || await api("me");
       if (!me.ok) return showError("キャンセルは受け付けました。日時を選ぶ画面を開けなかったので、もう一度読み込んでください。");
       setMe(me);
       const i = ME.book.findIndex((g) => isPc ? g.id.indexOf("pc") === 0 : g.id === "la" + l.cls);
       return i >= 0 ? schoolBook(i) : yoyakuView();
     }
-    doneView(res.done);
+    doneView(res);
   } catch (e) { showError("通信できませんでした。もう一度開いて、「キャンセル受付中」になっていなければ、もう一度お試しください。"); }
 }
 
@@ -334,7 +334,7 @@ async function sendSchool() {
   try {
     const res = await api("request", { type: "book", group: g.id, keys: Object.keys(SEL), message: $("f-msg").value });
     if (!res.ok) return showError(res.error);
-    SEL = {}; doneView(res.done);
+    SEL = {}; doneView(res);
   } catch (e) { showError("通信できませんでした。もう一度開いて、「申請中」に出ていなければ、もう一度お試しください。"); }
 }
 
@@ -355,7 +355,7 @@ async function sendConsult() {
   try {
     const res = await api("request", { type: "consult", cls: cls, message: msg });
     if (!res.ok) return showError(res.error);
-    doneView(res.done);
+    doneView(res);
   } catch (e) { showError("通信できませんでした。もう一度お試しください。"); }
 }
 
@@ -391,10 +391,10 @@ async function sendLate(key) {
       if (liff.isInClient()) await liff.sendMessages([{ type: "text",
         text: "【遅刻のご連絡】" + l.label + " " + (ME.room === "ロボット" ? "ロボット教室" : (l.cls || "") + "教室") + "\n" + LATE_PICK + "遅れます" + (msg ? "\n" + msg : "") }]);
     } catch (e) { /* トークに送れなくても受付はできている */ }
-    LATE_PICK = "";
+    LATE_PICK = ""; FRESH = res.me || null;
     show('<div class="card center"><h2>遅刻の連絡を受け付けました</h2>' +
       '<p>' + esc(l.label) + '</p><p class="muted">お気をつけてお越しください。</p></div>' +
-      '<button class="btn-g" onclick="start()">マイページにもどる</button>');
+      '<button class="btn-g" onclick="backHome()">マイページにもどる</button>');
   } catch (e) { showError("通信できませんでした。お手数ですが、このトークで教室にご連絡ください。"); }
 }
 
@@ -431,7 +431,7 @@ async function sendBook() {
   try {
     const res = await api("request", { type: "book", keys: Object.keys(PICK), message: $("f-msg").value });
     if (!res.ok) return showError(res.error);
-    doneView(res.done);
+    doneView(res);
   } catch (e) { showError("通信できませんでした。もう一度お試しください。"); }
 }
 
@@ -513,11 +513,15 @@ async function sendTrial(type) {
   } catch (e) { showError("通信できませんでした。もう一度お試しください。"); }
 }
 
-function doneView(done) {
+/* 送信の返事についてきた新しい内容があれば、読み直さずにもどる */
+let FRESH = null;
+function backHome() { const m = FRESH; FRESH = null; if (m && m.ok) { setMe(m); home(); } else start(); }
+function doneView(res) {
+  const done = res.done; FRESH = res.me || null;
   show('<div class="card center"><h2>受け付けました</h2>' +
     (done || []).map((d) => '<div class="row"><span>' + esc(d.label) + '</span><span class="chip c-w">' + esc(d.type) + '</span></div>').join("") +
     '<p class="muted">教室で確認して、LINEでご連絡します。確定するまではマイページの表示は変わりません。</p></div>' +
-    '<button class="btn-g" onclick="start()">マイページにもどる</button>');
+    '<button class="btn-g" onclick="backHome()">マイページにもどる</button>');
 }
 
 liff.init({ liffId: LIFF_ID, withLoginOnExternalBrowser: true })
