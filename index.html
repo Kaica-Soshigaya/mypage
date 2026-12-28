@@ -394,7 +394,7 @@ async function sendLate(key) {
     LATE_PICK = ""; FRESH = res.me || null;
     show('<div class="card center"><h2>遅刻の連絡を受け付けました</h2>' +
       '<p>' + esc(l.label) + '</p><p class="muted">お気をつけてお越しください。</p></div>' +
-      '<button class="btn-g" onclick="backHome()">マイページにもどる</button>');
+      '<button class="btn-g" onclick="backTo(\'yoyaku\')">予約一覧にもどる</button><button class="btn-w" onclick="backTo(\'\')">マイページにもどる</button>');
   } catch (e) { showError("通信できませんでした。お手数ですが、このトークで教室にご連絡ください。"); }
 }
 
@@ -516,12 +516,14 @@ async function sendTrial(type) {
 /* 送信の返事についてきた新しい内容があれば、読み直さずにもどる */
 let FRESH = null;
 function backHome() { const m = FRESH; FRESH = null; if (m && m.ok) { setMe(m); home(); } else start(); }
+/* 完了の画面から、予約一覧（yoyaku）かマイページへ */
+function backTo(v) { VIEW = v; backHome(); }
 function doneView(res) {
   const done = res.done; FRESH = res.me || null;
   show('<div class="card center"><h2>受け付けました</h2>' +
     (done || []).map((d) => '<div class="row"><span>' + esc(d.label) + '</span><span class="chip c-w">' + esc(d.type) + '</span></div>').join("") +
-    '<p class="muted">教室で確認して、LINEでご連絡します。確定するまではマイページの表示は変わりません。</p></div>' +
-    '<button class="btn-g" onclick="backHome()">マイページにもどる</button>');
+    '<p class="muted">教室で確認して、LINEでご連絡します。新しいご予約は、教室からのご連絡をもって確定です。</p></div>' +
+    '<button class="btn-g" onclick="backTo(\'yoyaku\')">予約一覧にもどる</button><button class="btn-w" onclick="backTo(\'\')">マイページにもどる</button>');
 }
 
 liff.init({ liffId: LIFF_ID, withLoginOnExternalBrowser: true })
