@@ -42,6 +42,21 @@
   .on .box { background:var(--g); border-color:var(--g); }
   .err { background:#FDECEC; color:#8A1C1C; border-radius:10px; padding:12px; font-size:14px; }
   .center { text-align:center; }
+  .opt { display:flex; align-items:flex-start; gap:12px; width:100%; background:#fff; border:2px solid #D8D4CB; border-radius:12px; padding:14px; margin-top:10px; text-align:left; font-weight:400; color:var(--t); }
+  .opt b { display:block; font-size:16px; }
+  .opt.on { border-color:var(--g); background:var(--g2); }
+  .opt .rd { width:22px; height:22px; border-radius:50%; border:2px solid #B9B4A9; flex:none; margin-top:1px; }
+  .opt.on .rd { border:7px solid var(--g); }
+  .times { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:8px 0 14px; }
+  .tm { background:#fff; border:2px solid #B9D6D0; border-radius:10px; padding:10px 4px; font-size:17px; color:var(--g); }
+  .tm span { display:block; font-size:12px; font-weight:400; color:var(--s); margin-top:2px; }
+  .tm.on { background:var(--g); border-color:var(--g); color:#fff; }
+  .tm.on span { color:#fff; }
+  .tm.off { background:#F1EFEA; border-color:#ECE9E2; color:#6B716D; opacity:1; }
+  .wd { display:flex; flex-wrap:wrap; gap:6px; }
+  .wd button { width:auto; padding:9px 13px; font-size:15px; border-radius:999px; background:#fff; color:var(--g); border:1px solid var(--g); }
+  .wd button.on { background:var(--g); color:#fff; }
+  .bar { position:sticky; bottom:0; background:var(--bg); padding:10px 0 14px; }
 </style>
 </head>
 <body>
@@ -131,7 +146,7 @@ async function doLink() {
 
 function chipClass(st) {
   if (st === "予約" || st === "振替") return "c-ok";
-  if (st === "キャンセル待ち") return "c-w";
+  if (st === "キャンセル待ち" || st === "キャンセル受付中") return "c-w";
   return "c-off";
 }
 
@@ -182,13 +197,13 @@ function yoyakuView() {
     (pc && l.canCancel ? '<div class="muted" style="font-size:12px">キャンセル期限：' + esc(l.deadline) + '</div>' : '') + '</div>' +
     '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="chip ' + chipClass(l.status) + '">' + esc(l.status) + '</span>' +
     (l.canLate ? '<button class="btn-s" onclick="lateView(\'' + esc(l.key) + '\')">遅刻の連絡</button>' : '') +
-    (l.canCancel ? '<button class="btn-s" onclick="cancelView(\'' + esc(l.key) + '\')">キャンセルする</button>' : '') + '</div></div>').join("") ||
+    (l.canCancel ? '<button class="btn-s" onclick="CMODE=\'\';cancelView(\'' + esc(l.key) + '\')">キャンセルする</button>' : '') + '</div></div>').join("") ||
     '<div class="muted">表示できるご予約はありません</div>';
   show(whoBar() +
     '<div class="muted" style="text-align:right">' + esc(m.asOf) + ' 時点の内容です</div>' +
     '<div class="card"><div class="muted" style="font-weight:700">次回のレッスン</div>' + next + '</div>' +
     '<div class="card"><h2>ご予約</h2><p class="muted" style="margin:0 0 6px">キャンセルする日は「キャンセルする」を押してください。' + (pc ? 'キャンセルの期限（パソコン・スマホ・キッズ英会話のグループはレッスン開始1時間前、英会話・韓国語・キッズ英会話のプライベートは前日20時）を過ぎてからのキャンセルは、欠席の扱いになります。' : 'レッスン開始1時間前を過ぎてからのキャンセルは、欠席の扱いになります。') + '</p>' + list + '</div>' +
-    (pc ? '<div class="card"><h2>ご予約の追加・変更</h2><p class="muted" style="margin:0">新しい予約や日時の変更は、LINEのトークでご希望の日時をお知らせください。</p></div>' :
+    (pc ? schoolCard() :
     '<div class="card"><h2>' + esc(m.monthLabel) + 'の回数と振替</h2><div class="grid3">' +
       '<div class="tile" style="background:var(--g2)"><span>予約・受講</span><b style="color:var(--g)">' + m.booked + '</b></div>' +
       '<div class="tile" style="background:#F1EFEA"><span>1か月の回数</span><b>' + m.perMonth + '</b></div>' +
@@ -198,6 +213,19 @@ function yoyakuView() {
       '<p class="muted" style="margin:10px 0 0">振替は翌月末までにご予約ください。回数は目安です。</p></div>') +
     '<button class="btn-w" onclick="mainView()">マイページ（コース・進捗・請求）を見る</button>' +
     footer());
+}
+
+/* 予約の申請・相談のカード（ロボット以外） */
+function schoolCard() {
+  const b = ME.book || [], pend = ME.pending || [], info = ME.bookInfo || [];
+  return (pend.length ? '<div class="card"><h2>申請中のご予約</h2>' + pend.map((p) => '<div class="row"><span>' + esc(p.label) + '</span><span class="chip c-w">確認待ち</span></div>').join("") +
+      '<p class="muted" style="margin:8px 0 0">教室で確認して、LINEでご連絡します。</p></div>' : '') +
+    '<div class="card"><h2>新しいご予約</h2>' +
+      b.map((g, i) => g.max > 0 && g.slots.some((x) => !x.off)
+        ? '<button class="btn-o" style="margin-top:8px" onclick="schoolBook(' + i + ')">' + esc(g.title) + 'の空きを見る</button>'
+        : '<p class="muted" style="margin:8px 0 0"><b>' + esc(g.title) + '</b>：' + (g.max > 0 ? 'いま選べる日時がありません。' : 'いま選べる回数はありません。') + esc(g.note) + '</p>').join("") +
+      info.map((x) => '<p class="muted" style="margin:10px 0 0">' + esc(x) + '</p>').join("") +
+      '<button class="btn-w" style="margin-top:10px" onclick="consultView()">予約・振替を相談する</button></div>';
 }
 
 function footer() {
@@ -212,21 +240,120 @@ function footer() {
 }
 
 /* お休みの連絡 */
+let CMODE = "";
 function cancelView(key) {
   const l = ME.lessons.filter((x) => x.key === key)[0];
   if (!l) return mainView();
+  const school = ME.room !== "ロボット", choose = school && !l.late;
+  if (!choose) CMODE = "";
+  const opt = (id, t, sub) => '<button class="opt' + (CMODE === id ? ' on' : '') + '" onclick="cmode(\'' + esc(key) + '\',\'' + id + '\')"><span class="rd"></span><span><b>' + t + '</b><span class="muted">' + sub + '</span></span></button>';
+  const canPick = school && hasPick(l);
   show('<div class="card"><h2>キャンセルの連絡</h2><div class="big" style="font-size:20px">' + esc(l.label) + '</div>' +
+    '<div class="muted">' + esc(l.room) + '</div>' +
     (l.late ? '<p style="color:#C0392B;font-weight:700">キャンセルの期限（' + (l.rule === "前日20時" ? '前日20時' : 'レッスン開始1時間前') + '）を過ぎているため、欠席の扱いになります' + (l.cls === "パソコン" ? '（受講したコマとして数えます）' : '（振替はできません）') + '。</p>'
-            : (ME.room !== "ロボット" ? '<p class="muted">この日をキャンセルします。キャンセルした分は、ほかの日に受けられます。</p>'
-                                       : '<p class="muted">この日をキャンセルします。振替の日は、あとで「振替の日を選ぶ」から選べます。</p>')) +
-    '<label>教室へのメッセージ（なくてもOK）<textarea id="f-msg" rows="3"></textarea></label></div>' +
-    '<button class="btn-o" id="f-go" onclick="sendCancel(\'' + esc(key) + '\')">キャンセルを連絡する</button>' +
-    '<button class="btn-w" onclick="yoyakuView()">もどる</button>');
+            : (school ? '<p style="margin:14px 0 0;font-weight:700">振替の日はどうしますか？</p>' +
+                opt("only", "キャンセルだけする", "振替の日は、あとで決めます") +
+                opt("consult", "キャンセルして、振替を相談する", "ご希望の曜日や時間を書いて送ります") +
+                (canPick ? opt("pick", "キャンセルして、空いている日を選ぶ", "キャンセルを送ったあと、日時を選ぶ画面に進みます") : '')
+                      : '<p class="muted">この日をキャンセルします。振替の日は、あとで「振替の日を選ぶ」から選べます。</p>')) +
+    '<label style="margin-top:14px">' + (CMODE === "consult" ? 'ご希望の曜日・時間（例：来週の水曜か金曜の午後）' : '教室へのメッセージ（なくてもOK）') + '<textarea id="f-msg" rows="3"></textarea></label></div>' +
+    '<button class="btn-o" id="f-go"' + (choose && !CMODE ? ' disabled' : '') + ' onclick="sendCancel(\'' + esc(key) + '\')">' + (CMODE === "pick" ? 'キャンセルを送って、日時を選ぶ' : 'キャンセルを連絡する') + '</button>' +
+    '<button class="btn-w" onclick="CMODE=\'\';yoyakuView()">もどる</button>');
+}
+/* このレッスンの教室に、選べる枠があるか */
+function hasPick(l) {
+  const p = ME.privates || [];
+  return ((ME && ME.book) || []).some((g) => g.slots.some((x) => !x.off) &&
+    (l.cls === "パソコン" ? g.id.indexOf("pc") === 0 : (g.id === "la" + l.cls && p.indexOf(l.cls) >= 0)));
+}
+function cmode(key, id) {
+  const msg = $("f-msg") ? $("f-msg").value : "", y = window.scrollY;
+  CMODE = id; cancelView(key);
+  if ($("f-msg")) $("f-msg").value = msg;
+  window.scrollTo(0, y);
 }
 async function sendCancel(key) {
+  const msg = $("f-msg").value, mode = CMODE, l = ME.lessons.filter((x) => x.key === key)[0];
+  if (mode === "consult" && !msg.trim()) { alert("ご希望の曜日や時間を書いてください"); return; }
   $("f-go").disabled = true; $("f-go").textContent = "送信中…";
   try {
-    const res = await api("request", { type: "cancel", key: key, message: $("f-msg").value });
+    const res = await api("request", { type: "cancel", key: key, message: msg, mode: mode });
+    CMODE = "";
+    if (!res.ok) return showError(res.error);
+    if (mode === "pick") {
+      const isPc = l.cls === "パソコン";
+      show('<div class="card center"><h2>キャンセルを受け付けました</h2><p class="muted">続けて、空いている日時を調べています…</p></div>');
+      const me = await api("me");
+      if (!me.ok) return showError("キャンセルは受け付けました。日時を選ぶ画面を開けなかったので、もう一度読み込んでください。");
+      setMe(me);
+      const i = ME.book.findIndex((g) => isPc ? g.id.indexOf("pc") === 0 : g.id === "la" + l.cls);
+      return i >= 0 ? schoolBook(i) : yoyakuView();
+    }
+    doneView(res.done);
+  } catch (e) { showError("通信できませんでした。もう一度開いて、「キャンセル受付中」になっていなければ、もう一度お試しください。"); }
+}
+
+/* ---------- パソコン・プライベートの予約の申請 ---------- */
+let BI = 0, BWD = "", SEL = {};
+function schoolBook(i) { BI = i; BWD = ""; SEL = {}; renderSchool(); }
+function renderSchool() {
+  const g = ME.book[BI];
+  if (!g) return yoyakuView();
+  const n = Object.keys(SEL).length;
+  const wds = ["日", "月", "火", "水", "木", "金", "土"].filter((w) => g.slots.some((s) => s.w === w));
+  const list = g.slots.filter((s) => !BWD || s.w === BWD);
+  const days = [];
+  list.forEach((s) => { const k = days[days.length - 1]; if (k && k.d === s.d) k.a.push(s); else days.push({ d: s.d, a: [s] }); });
+  header("予約の申請", ME.name + " さん　｜　" + g.title);
+  const tabs = ME.book.length > 1 ? '<div class="wd">' + ME.book.map((x, i) => '<button class="' + (i === BI ? 'on' : '') + '" onclick="schoolBook(' + i + ')">' + esc(x.title) + '</button>').join("") + '</div>' : '';
+  show(tabs +
+    '<div class="card"><h2>' + esc(g.title) + '</h2><div>あと <b class="big">' + Math.max(0, g.max - n) + '</b> ' + g.unit + '選べます</div>' +
+      '<p class="muted" style="margin:6px 0 0">' + esc(g.note) + '</p></div>' +
+    (wds.length > 1 ? '<div class="card"><div class="muted" style="margin-bottom:8px">曜日でしぼる</div><div class="wd"><button class="' + (BWD ? '' : 'on') + '" onclick="wdPick(\'\')">すべて</button>' +
+      wds.map((w) => '<button class="' + (BWD === w ? 'on' : '') + '" onclick="wdPick(\'' + w + '\')">' + w + '</button>').join("") + '</div></div>' : '') +
+    '<div class="card">' + (days.map((x) => '<div style="font-weight:700">' + esc(x.d) + '</div><div class="times">' +
+      x.a.map((s) => '<button class="tm' + (SEL[s.key] ? ' on' : '') + (s.off ? ' off' : '') + '"' + (s.off || (!SEL[s.key] && n >= g.max) ? ' disabled' : '') + ' onclick="selT(\'' + esc(s.key) + '\')">' +
+        esc(s.t) + '<span>' + (s.r ? esc(s.r) + (s.off ? ' ' + esc(s.s) : '') : esc(s.s)) + '</span></button>').join("") + '</div>').join("") ||
+      '<div class="muted">いま選べる日時がありません。LINEのトークでご相談ください。</div>') + '</div>' +
+    '<label>教室へのメッセージ（なくてもOK）<textarea id="f-msg" rows="2"></textarea></label>' +
+    '<p class="muted" style="margin:0">まだ予約は確定していません。申請のあと、教室で確認してLINEで確定のご連絡をします。明日以降の日時を、前日の20時まで申請できます。</p>' +
+    '<div class="bar"><button class="btn-o" id="f-go"' + (n ? '' : ' disabled') + ' onclick="sendSchool()">' + (n ? n + g.unit + 'の予約を申請する' : '日時を選んでください') + '</button></div>' +
+    '<button class="btn-w" onclick="yoyakuView()">もどる</button>');
+}
+function keepSchool(fn) {
+  const msg = $("f-msg") ? $("f-msg").value : "", y = window.scrollY;
+  fn(); renderSchool();
+  if ($("f-msg")) $("f-msg").value = msg;
+  window.scrollTo(0, y);
+}
+function wdPick(w) { keepSchool(() => { BWD = w; }); }
+function selT(k) { keepSchool(() => { if (SEL[k]) delete SEL[k]; else SEL[k] = true; }); }
+async function sendSchool() {
+  const g = ME.book[BI];
+  $("f-go").disabled = true; $("f-go").textContent = "送信中…";
+  try {
+    const res = await api("request", { type: "book", group: g.id, keys: Object.keys(SEL), message: $("f-msg").value });
+    if (!res.ok) return showError(res.error);
+    SEL = {}; doneView(res.done);
+  } catch (e) { showError("通信できませんでした。もう一度開いて、「申請中」に出ていなければ、もう一度お試しください。"); }
+}
+
+/* 予約・振替の相談（グループの方や、日時を選びにくいとき） */
+function consultView() {
+  const c = ME.classes || [];
+  show('<div class="card"><h2>予約・振替の相談</h2><p class="muted">ご希望の曜日や時間を書いて送ってください。教室で空いている日時を調べて、LINEでご連絡します。</p>' +
+    (c.length > 1 ? '<label>教室<select id="f-cls" style="font:inherit;font-size:16px;padding:11px;border:1px solid #D8D4CB;border-radius:10px;background:#fff">' + c.map((x) => '<option>' + esc(x) + '</option>').join("") + '</select></label><div style="height:12px"></div>' : '') +
+    '<label>ご希望の曜日・時間（例：水曜か金曜の午後）<textarea id="f-msg" rows="4"></textarea></label></div>' +
+    '<button class="btn-o" id="f-go" onclick="sendConsult()">相談を送る</button>' +
+    '<button class="btn-w" onclick="yoyakuView()">もどる</button>');
+}
+async function sendConsult() {
+  const msg = $("f-msg").value;
+  if (!msg.trim()) { alert("ご希望の曜日や時間を書いてください"); return; }
+  const cls = $("f-cls") ? $("f-cls").value : (ME.classes || [])[0] || "";
+  $("f-go").disabled = true; $("f-go").textContent = "送信中…";
+  try {
+    const res = await api("request", { type: "consult", cls: cls, message: msg });
     if (!res.ok) return showError(res.error);
     doneView(res.done);
   } catch (e) { showError("通信できませんでした。もう一度お試しください。"); }
