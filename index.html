@@ -203,7 +203,7 @@ function yoyakuView() {
   show(whoBar() +
     '<div class="muted" style="text-align:right">' + esc(m.asOf) + ' 時点の内容です</div>' +
     '<div class="card"><div class="muted" style="font-weight:700">次回のレッスン</div>' + next + '</div>' +
-    '<div class="card"><h2>ご予約</h2><p class="muted" style="margin:0 0 6px">キャンセルする日は「キャンセルする」を押してください。' + (pc ? 'キャンセルの期限（パソコン・スマホ・キッズ英会話のグループはレッスン開始1時間前、英会話・韓国語・キッズ英会話のプライベートは前日20時）を過ぎてからのキャンセルは、欠席の扱いになります。' : 'レッスン開始1時間前を過ぎてからのキャンセルは、欠席の扱いになります。') + '</p>' + list + '</div>' +
+    '<div class="card"><h2>ご予約</h2><p class="muted" style="margin:0 0 6px">キャンセルする日は「キャンセルする」を押してください。' + (pc ? 'キャンセルの期限（パソコン・キッズ英会話のグループはレッスン開始1時間前、スマホ・英会話・韓国語・キッズ英会話のプライベートは前日20時）を過ぎてからのキャンセルは、欠席の扱いになります。' : 'レッスン開始1時間前を過ぎてからのキャンセルは、欠席の扱いになります。') + '</p>' + list + '</div>' +
     (pc ? schoolCard() :
     '<div class="card"><h2>' + esc(m.monthLabel) + 'の回数と振替</h2><div class="grid3">' +
       '<div class="tile" style="background:var(--g2)"><span>予約・受講</span><b style="color:var(--g)">' + m.booked + '</b></div>' +
@@ -229,13 +229,18 @@ function schoolCard() {
       '<button class="btn-w" style="margin-top:10px" onclick="consultView()">予約・振替を相談する</button></div>';
 }
 
+/* 新しい規約のボタン：2027年1月からの新規の方（会員No.39020以降）はすぐ、在籍中の方は1/16のお知らせの日から出す */
+function showRules() {
+  return Number(ME && ME.no) >= 39020 || Date.now() >= new Date("2027-01-16T00:00:00+09:00").getTime();
+}
+
 function footer() {
   const L = (ME && ME.links) || {};
   return '<div class="two">' +
     (L.form ? '<a class="btn btn-w" href="' + esc(L.form) + '" target="_blank">各種届出</a>' : '') +
     (L.year ? '<a class="btn btn-w" href="' + esc(L.year) + '" target="_blank">年間スケジュール</a>' : '') +
     (L.tel ? '<a class="btn btn-w" href="tel:' + esc(String(L.tel).replace(/-/g, "")) + '">教室に電話</a>' : '') +
-    '<a class="btn btn-w" href="kiyaku.html">入会約款・教室規約</a>' +
+    (showRules() ? '<a class="btn btn-w" href="kiyaku.html">入会約款・教室規約</a>' : '') +
     (ME && ME.linked ? '<button class="btn-w" onclick="addView()">ほかの方を追加する</button>' : '') +
     '</div><p class="muted">このページはご本人・ご家族専用です。キャンセルは「予約・お休み」の画面から、そのほかのご連絡はLINEのトークでお願いします。</p>';
 }
