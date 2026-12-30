@@ -187,6 +187,7 @@ function home() {
 
 /* 予約・お休み：次回のレッスン・ご予約・お休みの連絡・振替 */
 function yoyakuView() {
+  CKEY = "";
   const m = ME;
   const pc = m.room !== "ロボット";
   header("予約・お休み", m.name + " さん　｜　" + (pc ? ((m.classes || []).join("・") || "教室") : "ロボット教室（" + m.course + "）"));
@@ -240,16 +241,22 @@ function footer() {
 }
 
 /* お休みの連絡 */
-let CMODE = "";
+let CMODE = "", CKEY = "", CT = {};   // CT：キャンセルするコマ
+function ctPick(key, t) { CT[t] = !CT[t]; cmode(key, CMODE); }
 function cancelView(key) {
   const l = ME.lessons.filter((x) => x.key === key)[0];
   if (!l) return mainView();
+  const multi = ME.room !== "ロボット" && !l.group && (l.times || []).length > 1;
+  if (CKEY !== key) { CKEY = key; CT = {}; (l.times || []).forEach((t) => { CT[t] = true; }); }   // はじめは全部選んだ状態
+  const none = multi && !l.times.some((t) => CT[t]);
   const school = ME.room !== "ロボット", choose = school && !l.late;
   if (!choose) CMODE = "";
   const opt = (id, t, sub) => '<button class="opt' + (CMODE === id ? ' on' : '') + '" onclick="cmode(\'' + esc(key) + '\',\'' + id + '\')"><span class="rd"></span><span><b>' + t + '</b><span class="muted">' + sub + '</span></span></button>';
   const canPick = school && hasPick(l);
   show('<div class="card"><h2>キャンセルの連絡</h2><div class="big" style="font-size:20px">' + esc(l.label) + '</div>' +
     '<div class="muted">' + esc(l.room) + '</div>' +
+    (multi ? '<p style="margin:14px 0 6px;font-weight:700">どの時間をキャンセルしますか？</p><p class="muted" style="margin:0 0 8px">キャンセルしない時間は、押して外してください。</p><div class="times">' +
+      l.times.map((t) => '<button class="tm' + (CT[t] ? ' on' : '') + '" onclick="ctPick(\'' + esc(key) + '\',\'' + esc(t) + '\')">' + esc(t.replace(/^0/, "")) + '<span>' + (CT[t] ? 'キャンセル' : 'そのまま') + '</span></button>').join("") + '</div>' : '') +
     (l.late ? '<p style="color:#C0392B;font-weight:700">キャンセルの期限（' + (l.rule === "前日20時" ? '前日20時' : 'レッスン開始1時間前') + '）を過ぎているため、欠席の扱いになります' + (l.cls === "パソコン" ? '（受講したコマとして数えます）' : '（振替はできません）') + '。</p>'
             : (school ? '<p style="margin:14px 0 0;font-weight:700">振替の日はどうしますか？</p>' +
                 opt("only", "キャンセルだけする", "振替の日は、あとで決めます") +
@@ -257,7 +264,7 @@ function cancelView(key) {
                 (canPick ? opt("pick", "キャンセルして、空いている日を選ぶ", "キャンセルを送ったあと、日時を選ぶ画面に進みます") : '')
                       : '<p class="muted">この日をキャンセルします。振替の日は、あとで「振替の日を選ぶ」から選べます。</p>')) +
     '<label style="margin-top:14px">' + (CMODE === "consult" ? 'ご希望の曜日・時間（例：来週の水曜か金曜の午後）' : '教室へのメッセージ（なくてもOK）') + '<textarea id="f-msg" rows="3"></textarea></label></div>' +
-    '<button class="btn-o" id="f-go"' + (choose && !CMODE ? ' disabled' : '') + ' onclick="sendCancel(\'' + esc(key) + '\')">' + (CMODE === "pick" ? 'キャンセルを送って、日時を選ぶ' : 'キャンセルを連絡する') + '</button>' +
+    '<button class="btn-o" id="f-go"' + ((choose && !CMODE) || none ? ' disabled' : '') + ' onclick="sendCancel(\'' + esc(key) + '\')">' + (CMODE === "pick" ? 'キャンセルを送って、日時を選ぶ' : 'キャンセルを連絡する') + '</button>' +
     '<button class="btn-w" onclick="CMODE=\'\';yoyakuView()">もどる</button>');
 }
 /* このレッスンの教室に、選べる枠があるか */
@@ -277,8 +284,8 @@ async function sendCancel(key) {
   if (mode === "consult" && !msg.trim()) { alert("ご希望の曜日や時間を書いてください"); return; }
   $("f-go").disabled = true; $("f-go").textContent = "送信中…";
   try {
-    const res = await api("request", { type: "cancel", key: key, message: msg, mode: mode });
-    CMODE = "";
+    const res = await api("request", { type: "cancel", key: key, message: msg, mode: mode, times: !l.group && (l.times || []).length > 1 ? l.times.filter((t) => CT[t]) : undefined });
+    CMODE = ""; CKEY = "";
     if (!res.ok) return showError(res.error);
     if (mode === "pick") {
       const isPc = l.cls === "パソコン";
